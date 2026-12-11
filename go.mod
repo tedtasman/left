@@ -1,4 +1,4 @@
-module github.com/tedtasman/licensor
+module github.com/tedtasman/left
 
 go 1.27.4
 

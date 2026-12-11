@@ -1,10 +1,34 @@
 package command
 
-import mapset "github.com/deckarep/golang-set/v3"
+import (
+	"fmt"
+)
 
-type Command struct {
-	Directory   string
-	LicenseName string
-	Flags       mapset.Set[Flag]
-	Globs       []string
+type Command interface {
+	Execute()
+}
+
+func New(args []string) (Command, error) {
+	input := newInput(args)
+	err := changeDirectory(input)
+	if err != nil {
+		return nil, err
+	}
+
+	name := input.current()
+	if name == "" {
+		return nil, fmt.Errorf("No command received")
+	}
+
+	input.step()
+	switch name {
+	case "init":
+		return toInitCommand(input)
+	}
+	return nil, fmt.Errorf("Did not recognize command %s", name)
+}
+
+// not implemented
+func changeDirectory(input *input) error {
+	return nil
 }

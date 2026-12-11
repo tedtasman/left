@@ -34,7 +34,7 @@ func (s *Source) loadUrl() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "licensor/0.0 (+https://github.com/tedtasman/licensor)")
+	req.Header.Set("User-Agent", "left/0.0 (+https://github.com/tedtasman/left)")
 	req.Header.Set("Accept", "*/*")
 
 	resp, err := http.DefaultClient.Do(req)

@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/tedtasman/licensor/internal/command"
-	"github.com/tedtasman/licensor/internal/config"
+	"github.com/tedtasman/left/internal/command"
+	"github.com/tedtasman/left/internal/config"
 )
 
 func Create(cmd *command.Command, cfg *config.License) error {
