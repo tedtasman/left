@@ -1,1 +1,1 @@
-Licensor
+Left
