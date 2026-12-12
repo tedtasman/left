@@ -1,4 +1,4 @@
-package config
+package target
 
 import (
 	"fmt"
@@ -34,7 +34,7 @@ func (s *Source) loadUrl() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "left/0.0 (+https://github.com/tedtasman/left)")
+	req.Header.Set("User-Agent", "left/1.0 (+https://github.com/tedtasman/left)")
 	req.Header.Set("Accept", "*/*")
 
 	resp, err := http.DefaultClient.Do(req)

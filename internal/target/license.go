@@ -1,4 +1,4 @@
-package config
+package target
 
 type License struct {
 	Directory string
