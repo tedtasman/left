@@ -15,7 +15,7 @@ func handleOption(args []string, cwd string) {
 	case "-h", "--help":
 		fmt.Printf(fullUsage)
 	case "-v", "--version":
-		fmt.Println("left version 0.0.0")
+		fmt.Println("left version 0.1.0")
 	case "-C":
 		changeDirectory(optionb.NextArg(args), cwd)
 	default:
