@@ -12,6 +12,7 @@ func Run(args []string, cwd string) {
 	args = optionb.NextArg(args)
 	if len(args) == 0 {
 		fmt.Printf(fullUsage)
+		return
 	} else if args[0][0] == '-' {
 		handleOption(args, cwd)
 	} else {

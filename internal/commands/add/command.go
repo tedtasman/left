@@ -3,6 +3,7 @@ package add
 import (
 	"fmt"
 
+	"github.com/tedtasman/left/internal/repository"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
@@ -40,6 +41,12 @@ func Run(args []string, cwd string) {
 		return
 	}
 
+	idx, err := repository.LoadIndex(cwd)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Printf("%v\n", idx)
 	if len(paths) == 0 {
 		fmt.Println("Nothing specified, nothing added.")
 		return

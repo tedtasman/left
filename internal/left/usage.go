@@ -1,8 +1,8 @@
 package left
 
 import (
-	"github.com/tedtasman/left/internal/add"
-	"github.com/tedtasman/left/internal/initialize"
+	"github.com/tedtasman/left/internal/commands/add"
+	"github.com/tedtasman/left/internal/commands/initialize"
 )
 
 // Command synopsis for 'left'.

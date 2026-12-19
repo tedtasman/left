@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/tedtasman/left/internal/repository"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
@@ -36,6 +37,7 @@ func Run(args []string, cwd string) {
 
 	rest, err := opts.ParseArguments(args)
 	if err != nil {
+		fmt.Println(err)
 		return
 	} else if opts.Has(help) || len(rest) > 1 {
 		fmt.Println(opts.Has(help))
@@ -58,6 +60,10 @@ func execute(opts *optionb.Group, cwd string, path string) error {
 		path = filepath.Join(cwd, path)
 	}
 	err := os.MkdirAll(filepath.Join(path, ".left"), 0o755)
+	if err != nil {
+		return err
+	}
+	_, err = repository.CreateIndex(path)
 	if err != nil {
 		return err
 	}
