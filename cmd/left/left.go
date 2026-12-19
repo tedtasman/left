@@ -4,26 +4,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tedtasman/left/internal/add"
-	"github.com/tedtasman/left/internal/initialize"
-	"github.com/tedtasman/left/pkg/cli"
+	"github.com/tedtasman/left/internal/left"
 )
 
 func main() {
-
-	c := cli.New()
-	c.AddCommand(initialize.Entry())
-	c.AddCommand(add.Entry())
-
-	cmd, err := cli.NewCommand(os.Args, c)
+	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Println(err)
-		return
+		os.Exit(1)
 	}
-	output, err := cmd.Execute()
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	fmt.Println(output)
+	left.Run(os.Args, cwd)
 }

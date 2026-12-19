@@ -5,56 +5,62 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/tedtasman/left/pkg/cli"
+	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
-type Command struct {
-	opts cli.OptionSet
-	args []string
-}
+const (
+	help uint = 1 << iota
+	license
+)
 
-func Entry() *cli.Entry {
-	return &cli.Entry{
-		Name:    "init",
-		Factory: Factory,
-		Usage:   Usage,
-	}
-}
+const Description = "Create an empty left repository or initialize an existing one\n"
 
-func Usage() string {
-	return "init [<directory>]"
-}
+const usage = "" +
+	Description +
+	"\n" +
+	"Usage: init [<options>] [--] <pathspec>...\n" +
+	"\n" +
+	"Options:\n" +
+	// in alphabetical order on long flag
+	"   -h, --help \t\t show this message\n" +
+	"   -l, --license <TYPE>\t specify the license type to use in the initialized repository\n" +
+	""
 
-func Factory(args []string) (cli.Command, error) {
-	cmd := &Command{
-		cli.OptionSet{},
-		args[1:],
+func Run(args []string, cwd string) {
+	opts := &optionb.Group{
+		Bools: []*optionb.BoolFlag{
+			{Short: 'h', Long: "help", Value: help},
+			{Short: 'l', Long: "license", Value: license},
+		},
 	}
-	if err := cmd.Validate(); err != nil {
-		return nil, err
-	}
-	return cmd, nil
-}
 
-func (cmd *Command) Validate() error {
-	if len(cmd.args) > 1 {
-		return fmt.Errorf("usage: left %s", Usage())
-	}
-	return nil
-}
-
-func (cmd *Command) Execute() (string, error) {
-	var dirName string
-	if len(cmd.args) != 0 && cmd.args[0] != "." {
-		dirName = cmd.args[0]
-	}
-	err := cmd.setup(dirName)
+	rest, err := opts.ParseArguments(args)
 	if err != nil {
-		return "", err
+		return
+	} else if opts.Has(help) || len(rest) > 1 {
+		fmt.Println(opts.Has(help))
+		fmt.Printf(usage)
+		return
 	}
-	return fmt.Sprintf("%+v", cmd), nil
+
+	if len(rest) == 0 {
+		err = execute(opts, cwd, ".")
+	} else {
+		err = execute(opts, cwd, rest[0])
+	}
+	if err != nil {
+		fmt.Println(err)
+	}
 }
 
-func (cmd *Command) setup(dirName string) error {
-	return os.MkdirAll(filepath.Join(dirName, ".left"), 0o755)
+func execute(opts *optionb.Group, cwd string, path string) error {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cwd, path)
+	}
+	err := os.MkdirAll(filepath.Join(path, ".left"), 0o755)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Initialized a new left repository at %s\n", path)
+	return nil
 }

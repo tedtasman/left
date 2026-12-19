@@ -3,37 +3,48 @@ package add
 import (
 	"fmt"
 
-	"github.com/tedtasman/left/pkg/cli"
+	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
-type Command struct {
-	opts cli.OptionSet
-	args []string
-}
+const (
+	help uint = 1 << iota
+	all
+)
 
-func Entry() *cli.Entry {
-	return &cli.Entry{
-		Name:    "add",
-		Factory: Factory,
-		Usage:   Usage,
+const Description = "Add file contents to the index\n"
+
+const usage = "" +
+	Description +
+	"\n" +
+	"Usage: add [<options>] [--] <pathspec>...\n" +
+	"\n" +
+	"Options:\n" +
+	// in alphabetical order on long flag
+	"   -A, --all \t add all files in the current working tree\n" +
+	"   -h, --help \t show this message\n" +
+	""
+
+func Run(args []string, cwd string) {
+	opts := &optionb.Group{
+		Bools: []*optionb.BoolFlag{
+			{Short: 'h', Long: "help", Value: help},
+			{Short: 'A', Long: "all", Value: all},
+		},
 	}
-}
-
-func Usage() string {
-	return "add [<options>] [--] <pathspec>..."
-}
-
-func Factory(args []string) (cli.Command, error) {
-	return nil, fmt.Errorf("left: add is not implemented")
-}
-
-func (cmd *Command) Validate() error {
-	if len(cmd.args) > 1 {
-		return fmt.Errorf("usage: left %s", Usage())
+	paths, err := opts.ParseArguments(args)
+	if err != nil {
+		fmt.Println(err)
+		return
+	} else if opts.Has(help) {
+		fmt.Printf(usage)
+		return
 	}
-	return nil
-}
 
-func (cmd *Command) Execute() (string, error) {
-	return fmt.Sprintf("%+v", *cmd), nil
+	if len(paths) == 0 {
+		fmt.Println("Nothing specified, nothing added.")
+		return
+	}
+	for _, path := range paths {
+		fmt.Printf("Added %s", path)
+	}
 }
