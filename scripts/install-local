@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -eou pipefail
+
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname "$SCRIPT_PATH")" 
+
+ln -s "$SCRIPT_DIR/../bin/left" "$HOME/.local/bin/left"
