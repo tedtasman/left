@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tedtasman/left/internal/left"
+	"github.com/tedtasman/left/internal/cli"
 )
 
 func main() {
@@ -13,5 +13,5 @@ func main() {
 		fmt.Println(err)
 		os.Exit(1)
 	}
-	left.Run(os.Args, cwd)
+	cli.Run(os.Args, cwd)
 }

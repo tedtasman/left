@@ -1,4 +1,4 @@
-package left
+package cli
 
 import (
 	"github.com/tedtasman/left/internal/commands/add"

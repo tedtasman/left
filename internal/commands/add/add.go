@@ -2,6 +2,7 @@ package add
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/tedtasman/left/internal/repository"
 	"github.com/tedtasman/optionb/pkg/optionb"
@@ -46,12 +47,25 @@ func Run(args []string, cwd string) {
 		fmt.Println(err)
 		return
 	}
-	fmt.Printf("%v\n", idx)
+	defer idx.Close()
+
 	if len(paths) == 0 {
 		fmt.Println("Nothing specified, nothing added.")
 		return
 	}
 	for _, path := range paths {
-		fmt.Printf("Added %s", path)
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(cwd, path)
+		}
+
+		err = idx.Add(path)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+	}
+	err = idx.Commit()
+	if err != nil {
+		fmt.Println(err)
 	}
 }

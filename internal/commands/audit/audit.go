@@ -52,7 +52,7 @@ func execute(opts *optionb.Group, cwd string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%v\n", idx)
+	defer idx.Close()
 	changed, err := idx.Scan()
 	if err != nil {
 		return err
@@ -61,6 +61,10 @@ func execute(opts *optionb.Group, cwd string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Changed: %v\nUntracked: %v\n", changed, untracked)
+	fmt.Println("Changed:")
+	for _, file := range changed {
+		fmt.Printf("   %s\n", file)
+	}
+	fmt.Printf("\nUntracked: %d", len(untracked))
 	return idx.Commit()
 }
