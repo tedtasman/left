@@ -13,8 +13,8 @@ import (
 const INDEX_FILE_LOCATION = ".left/index"
 
 type Index struct {
-	Tracked      map[string]*Entry
-	Noncompliant map[string]*Entry
+	TrackedFiles map[string]*Entry
+	TrackedDirs  map[string]bool
 	RootPath     string
 	root         *os.Root
 	file         *os.File
@@ -70,8 +70,7 @@ func CreateIndex(rootPath string) (*Index, error) {
 		file:         f,
 		root:         root,
 		isOpen:       true,
-		Tracked:      map[string]*Entry{},
-		Noncompliant: map[string]*Entry{},
+		TrackedFiles: map[string]*Entry{},
 	}
 	return idx, idx.Commit()
 }
@@ -106,8 +105,7 @@ func LoadIndex(cwd string) (*Index, error) {
 
 // deletes a file from the tracked and noncompliant indexes
 func (idx *Index) removeFile(path string) {
-	delete(idx.Noncompliant, path)
-	delete(idx.Tracked, path)
+	delete(idx.TrackedFiles, path)
 }
 
 // Writes the in-memory index back to disk
@@ -146,7 +144,7 @@ func (idx *Index) Close() error {
 // Update the
 func (idx *Index) Scan() ([]string, error) {
 	var changed []string
-	for path, entry := range idx.Tracked {
+	for path, entry := range idx.TrackedFiles {
 		differs, err := entry.differsFrom(path)
 		if errors.Is(err, os.ErrNotExist) {
 			idx.removeFile(path)
@@ -174,7 +172,7 @@ func (idx *Index) Untracked() ([]string, error) {
 			if err != nil {
 				return err
 			}
-			if _, ok := idx.Tracked[file]; !ok {
+			if _, ok := idx.TrackedFiles[file]; !ok {
 				files = append(files, file)
 			}
 			return nil
@@ -183,26 +181,22 @@ func (idx *Index) Untracked() ([]string, error) {
 	return files, err
 }
 
-func (idx *Index) Add(path string) error {
-	path, err := filepath.Rel(idx.RootPath, path)
-	if err != nil {
-		return err
-	}
-	info, err := idx.root.Lstat(path)
+// Adds a file to the index. Filepath must be relative to the repository root
+func (idx *Index) Add(relPath string) error {
+	info, err := idx.root.Lstat(relPath)
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("fatal: pathspec '%s' did not match any files", path)
+		return fmt.Errorf("fatal: pathspec '%s' did not match any files", relPath)
 	} else if err != nil {
 		return err
 	}
 	// recursively add directories
 	if info.IsDir() {
-		subpath := filepath.Join(idx.RootPath, path)
-		children, err := os.ReadDir(subpath)
+		children, err := os.ReadDir(filepath.Join(idx.RootPath, relPath))
 		if err != nil {
 			return err
 		}
 		for _, child := range children {
-			err = idx.Add(filepath.Join(subpath, child.Name()))
+			err = idx.Add(filepath.Join(relPath, child.Name()))
 			if err != nil {
 				return err
 			}
@@ -210,12 +204,12 @@ func (idx *Index) Add(path string) error {
 		return nil
 	}
 
-	contents, err := idx.root.ReadFile(path)
+	contents, err := idx.root.ReadFile(relPath)
 	if err != nil {
 		return err
 	}
 
-	idx.Tracked[path] = &Entry{
+	idx.TrackedFiles[relPath] = &Entry{
 		IsOk:    false, // TODO: actually audit
 		HashSum: sha1.Sum(contents),
 		Lstat:   statFrom(info),

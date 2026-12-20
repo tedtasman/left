@@ -54,11 +54,16 @@ func Run(args []string, cwd string) {
 		return
 	}
 	for _, path := range paths {
+		// evaluate paths relative to cwd
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(cwd, path)
 		}
-
-		err = idx.Add(path)
+		// get all paths relative to repo root
+		relPath, err := filepath.Rel(idx.RootPath, path)
+		if err != nil {
+			fmt.Println(err)
+		}
+		err = idx.Add(relPath)
 		if err != nil {
 			fmt.Println(err)
 			return
