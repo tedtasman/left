@@ -1,8 +1,9 @@
 package cli
 
 import (
-	"github.com/tedtasman/left/internal/commands/add"
+	"github.com/tedtasman/left/internal/commands/audit"
 	"github.com/tedtasman/left/internal/commands/initialize"
+	"github.com/tedtasman/left/internal/commands/ls"
 )
 
 // Command synopsis for 'left'.
@@ -14,6 +15,7 @@ const usage = "" +
 const fullUsage = usage +
 	"Left Commands:\n" +
 	// sorted alphabetically
-	"   add\t" + add.Description +
-	"   init\t" + initialize.Description +
+	"  audit\t" + audit.Description +
+	"  init\t" + initialize.Description +
+	"  ls\t" + ls.Description +
 	""

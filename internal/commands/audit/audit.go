@@ -1,9 +1,14 @@
+// this is the header text
+
 package audit
 
 import (
+	"crypto/sha1"
 	"fmt"
+	"path/filepath"
 
-	"github.com/tedtasman/left/internal/repository"
+	"github.com/tedtasman/left/internal/left"
+	"github.com/tedtasman/left/internal/target"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
@@ -11,7 +16,7 @@ const (
 	help uint = 1 << iota
 )
 
-const Description = "Create an empty left repository or initialize an existing one\n"
+const Description = "Check repository for compliance with the selected template\n"
 
 const usage = "" +
 	Description +
@@ -40,31 +45,50 @@ func Run(args []string, cwd string) {
 		return
 	}
 
-	err = execute(opts, cwd)
+	h := []byte("// this is the header text")
+	header := &target.Header{
+		Length:  len(h),
+		HashSum: sha1.Sum(h),
+	}
+
+	err = execute(opts, cwd, header)
 
 	if err != nil {
 		fmt.Println(err)
 	}
 }
 
-func execute(opts *optionb.Group, cwd string) error {
-	idx, err := repository.LoadIndex(cwd)
+func execute(opts *optionb.Group, cwd string, header *target.Header) error {
+
+	repo, err := left.OpenRepo(cwd)
+	if err != nil {
+		return err
+	}
+
+	defer repo.Close()
+
+	idx, err := repo.LoadIndex(cwd, header)
 	if err != nil {
 		return err
 	}
 	defer idx.Close()
-	changed, err := idx.Scan()
+
+	err = idx.Scan(header)
 	if err != nil {
 		return err
 	}
-	untracked, err := idx.Untracked()
-	if err != nil {
-		return err
+
+	invalid := idx.Invalid()
+
+	fmt.Println("Invalid:")
+	red := "\033[31m"
+	reset := "\033[0m"
+	for _, entry := range invalid {
+		relPath, err := filepath.Rel(repo.RootPath, entry.Path)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s   %s%s\n", red, relPath, reset)
 	}
-	fmt.Println("Changed:")
-	for _, file := range changed {
-		fmt.Printf("   %s\n", file)
-	}
-	fmt.Printf("\nUntracked: %d", len(untracked))
 	return idx.Commit()
 }

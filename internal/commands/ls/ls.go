@@ -1,16 +1,20 @@
 package ls
 
 import (
+	"crypto/sha1"
 	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
 
-	"github.com/tedtasman/left/internal/repository"
+	"github.com/tedtasman/left/internal/left"
+	"github.com/tedtasman/left/internal/target"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
 const (
 	help uint = 1 << iota
 	audit
-	sum
 )
 
 const Description = "Show information about the files in the index\n"
@@ -24,7 +28,6 @@ const usage = "" +
 	// in alphabetical order on long flag
 	"   -a, --audit \t show the audit status for each file\n" +
 	"   -h, --help \t show this message\n" +
-	"   -s, --sum \t show the sha-1 hash sum for each file\n" +
 	""
 
 func Run(args []string, cwd string) {
@@ -32,7 +35,6 @@ func Run(args []string, cwd string) {
 		Bools: []*optionb.BoolFlag{
 			{Short: 'h', Long: "help", Value: help},
 			{Short: 'a', Long: "audit", Value: audit},
-			{Short: 's', Long: "sum", Value: sum},
 		},
 	}
 	_, err := opts.ParseArguments(args)
@@ -44,23 +46,47 @@ func Run(args []string, cwd string) {
 		return
 	}
 
-	idx, err := repository.LoadIndex(cwd)
+	repo, err := left.OpenRepo(cwd)
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
+	defer repo.Close()
+
+	h := []byte("// this is the header text")
+	header := &target.Header{
+		Length:  len(h),
+		HashSum: sha1.Sum(h),
+	}
+
+	idx, err := repo.LoadIndex(cwd, header)
+	if err != nil {
+		fmt.Printf("load index: %v", err)
+		return
+	}
 	defer idx.Close()
 
-	for file, entry := range idx.TrackedFiles {
+	entries := make([]*left.Entry, len(idx.Entries))
+	i := 0
+	for _, entry := range idx.Entries {
+		entries[i] = entry
+		i++
+	}
+
+	slices.SortFunc(entries, func(a *left.Entry, b *left.Entry) int { return strings.Compare(a.Path, b.Path) })
+
+	for _, entry := range entries {
 		var fileAudit string
 		if opts.Has(audit) {
 			fileAudit = fmt.Sprintf("%v   ", entry.IsOk)
 		}
-		var fileSum string
-		if opts.Has(sum) {
-			fileSum = fmt.Sprintf("%x   ", entry.HashSum)
+
+		relPath, err := filepath.Rel(repo.RootPath, entry.Path)
+		if err != nil {
+			fmt.Println(err)
+			return
 		}
 
-		fmt.Printf("%s%s%s\n", fileAudit, fileSum, file)
+		fmt.Printf("%s%s\n", fileAudit, relPath)
 	}
 }

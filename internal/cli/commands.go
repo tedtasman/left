@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 
-	"github.com/tedtasman/left/internal/commands/add"
 	"github.com/tedtasman/left/internal/commands/audit"
 	"github.com/tedtasman/left/internal/commands/initialize"
 	"github.com/tedtasman/left/internal/commands/ls"
@@ -15,8 +14,6 @@ func handleCommand(args []string, cwd string) {
 	input := func() ([]string, string) { return optionb.NextArg(args), cwd }
 	// sorted alphabetically
 	switch args[0] {
-	case "add":
-		add.Run(input())
 	case "audit":
 		audit.Run(input())
 	case "init":

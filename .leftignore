@@ -1,0 +1,9 @@
+.git/
+.gitignore
+*.md
+
+go.mod
+go.sum
+
+test/licenses/toy/
+bin/
