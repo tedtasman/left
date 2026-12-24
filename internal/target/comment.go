@@ -1,9 +1,19 @@
+// this is the header text
 package target
 
 import "strings"
 
-type Comment interface {
-	Apply(text string) string
+func Comment(leader string, text string) string {
+	lines := strings.Split(text, "\n")
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = leader + line
+	}
+	return strings.Join(out, "\n")
+}
+
+func UncommentLine(leader string, line string) string {
+	return strings.TrimPrefix(line, leader)
 }
 
 type SingleLineComment struct {

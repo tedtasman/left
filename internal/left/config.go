@@ -18,13 +18,13 @@ const (
 
 type Config struct {
 	Header        *target.Header
-	CommentStyles map[string]target.Comment
+	CommentStyles map[string]string
 	repo          *Repo
 }
 
 func CreateLocalConfig(r *Repo, header *target.Header) (*Config, error) {
 	cfg := &Config{
-		CommentStyles: map[string]target.Comment{},
+		CommentStyles: map[string]string{},
 		Header:        header,
 		repo:          r,
 	}

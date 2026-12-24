@@ -1,10 +1,14 @@
 package target
 
-import "crypto/sha1"
+import (
+	"crypto/sha1"
+	"strings"
+)
 
 type HeaderSum struct {
-	Length  int
-	HashSum [20]byte
+	LineCount int
+	Length    int
+	HashSum   [20]byte
 }
 
 type Header struct {
@@ -12,9 +16,11 @@ type Header struct {
 }
 
 func (h *Header) Sum() *HeaderSum {
+	lineCount := strings.Count(h.Text, "\n") + 1
 	asBytes := []byte(h.Text)
 	return &HeaderSum{
-		Length:  len(asBytes),
-		HashSum: sha1.Sum(asBytes),
+		LineCount: lineCount,
+		Length:    len(asBytes),
+		HashSum:   sha1.Sum(asBytes),
 	}
 }

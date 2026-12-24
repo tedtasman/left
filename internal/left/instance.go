@@ -1,6 +1,10 @@
 package left
 
-import "github.com/tedtasman/left/internal/target"
+import (
+	"fmt"
+
+	"github.com/tedtasman/left/internal/target"
+)
 
 type Instance struct {
 	Config *Config
@@ -19,7 +23,9 @@ func CreateInstance(rootPath string, header *target.Header) (*Instance, error) {
 		return nil, err
 	}
 
-	index, err := CreateIndex(repo, header.Sum())
+	fmt.Println(config)
+
+	index, err := CreateIndex(repo, header.Sum(), config.CommentStyles)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +44,7 @@ func LoadInstance(cwd string) (*Instance, error) {
 		return nil, err
 	}
 
-	index, err := LoadIndex(repo)
+	index, err := LoadIndex(repo, config.CommentStyles)
 	if err != nil {
 		return nil, err
 	}

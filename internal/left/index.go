@@ -16,8 +16,9 @@ const INDEX_NAME = "index"
 
 type Index struct {
 	Entries        map[string]*Entry
-	ignore         Ignore
 	HeaderSum      *target.HeaderSum
+	commentStyles  map[string]string
+	ignore         Ignore
 	invalidEntries []*Entry
 	repo           *Repo
 }
@@ -25,7 +26,7 @@ type Index struct {
 // Creates a new index at .left/index and commits it to disk
 // if there is already an existing index, returns nil, nil
 // otherwise returns the created index
-func CreateIndex(r *Repo, headerSum *target.HeaderSum) (*Index, error) {
+func CreateIndex(r *Repo, headerSum *target.HeaderSum, commentStyles map[string]string) (*Index, error) {
 	// create the file
 	f, err := r.root.Create(filepath.Join(LOCAL_LEFT_DIR, INDEX_NAME))
 	if err != nil {
@@ -43,8 +44,9 @@ func CreateIndex(r *Repo, headerSum *target.HeaderSum) (*Index, error) {
 
 	idx := &Index{
 		Entries:        map[string]*Entry{},
-		ignore:         ignore,
 		HeaderSum:      headerSum,
+		commentStyles:  commentStyles,
+		ignore:         ignore,
 		invalidEntries: []*Entry{},
 		repo:           r,
 	}
@@ -53,7 +55,7 @@ func CreateIndex(r *Repo, headerSum *target.HeaderSum) (*Index, error) {
 }
 
 // Loads the index for the left repository
-func LoadIndex(r *Repo) (*Index, error) {
+func LoadIndex(r *Repo, commentStyles map[string]string) (*Index, error) {
 	f, err := r.root.Open(filepath.Join(LOCAL_LEFT_DIR, INDEX_NAME))
 	if err != nil {
 		return nil, err
@@ -66,6 +68,7 @@ func LoadIndex(r *Repo) (*Index, error) {
 	}
 
 	idx := &Index{
+		commentStyles:  commentStyles,
 		ignore:         ignore,
 		invalidEntries: []*Entry{},
 		repo:           r,
@@ -170,7 +173,7 @@ func (idx *Index) handleEntry(path string, d fs.DirEntry, err error) error {
 		return nil
 	}
 
-	isValid, err := entry.audit(idx.HeaderSum)
+	isValid, err := entry.audit(idx.HeaderSum, idx.commentStyles, false)
 	if err != nil {
 		return err
 	}
