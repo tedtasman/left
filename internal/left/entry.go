@@ -169,6 +169,8 @@ func (e *Entry) Apply(header *target.Header, commentStyles map[string]string) er
 		return err
 	}
 
+	_, err = swapFile.WriteString("\n")
+
 	for more {
 		_, err = swapFile.WriteString(scanner.Text())
 		if err != nil {
@@ -180,8 +182,6 @@ func (e *Entry) Apply(header *target.Header, commentStyles map[string]string) er
 		}
 		more = scanner.Scan()
 	}
-
-	_, err = swapFile.WriteString("\n")
 
 	err = scanner.Err()
 	if err != nil {
