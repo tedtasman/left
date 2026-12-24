@@ -35,7 +35,7 @@ func statFrom(info os.FileInfo) Stat {
 // Checks if an entry has deviated from the header template.
 // Compares lstat first. If lstat differs, checks hash for changed contents.
 // Returns true if the file matches the template, or error for file loading issues
-func (e *Entry) audit(header *target.Header) (bool, error) {
+func (e *Entry) audit(header *target.HeaderSum) (bool, error) {
 	info, err := os.Lstat(e.Path)
 	if err != nil {
 		// ENOENT for deleted file propagates

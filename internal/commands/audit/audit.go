@@ -3,12 +3,10 @@
 package audit
 
 import (
-	"crypto/sha1"
 	"fmt"
 	"path/filepath"
 
 	"github.com/tedtasman/left/internal/left"
-	"github.com/tedtasman/left/internal/target"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
@@ -45,50 +43,34 @@ func Run(args []string, cwd string) {
 		return
 	}
 
-	h := []byte("// this is the header text")
-	header := &target.Header{
-		Length:  len(h),
-		HashSum: sha1.Sum(h),
-	}
-
-	err = execute(opts, cwd, header)
-
+	err = execute(opts, cwd)
 	if err != nil {
 		fmt.Println(err)
 	}
 }
 
-func execute(opts *optionb.Group, cwd string, header *target.Header) error {
-
-	repo, err := left.OpenRepo(cwd)
+func execute(opts *optionb.Group, cwd string) error {
+	instance, err := left.LoadInstance(cwd)
 	if err != nil {
 		return err
 	}
 
-	defer repo.Close()
-
-	idx, err := repo.LoadIndex(cwd, header)
-	if err != nil {
-		return err
-	}
-	defer idx.Close()
-
-	err = idx.Scan(header)
+	err = instance.Index.Scan()
 	if err != nil {
 		return err
 	}
 
-	invalid := idx.Invalid()
+	invalid := instance.Index.Invalid()
 
 	fmt.Println("Invalid:")
 	red := "\033[31m"
 	reset := "\033[0m"
 	for _, entry := range invalid {
-		relPath, err := filepath.Rel(repo.RootPath, entry.Path)
+		relPath, err := filepath.Rel(instance.Repo.RootPath, entry.Path)
 		if err != nil {
 			return err
 		}
 		fmt.Printf("%s   %s%s\n", red, relPath, reset)
 	}
-	return idx.Commit()
+	return nil
 }

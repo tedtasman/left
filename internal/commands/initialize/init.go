@@ -2,9 +2,7 @@
 package initialize
 
 import (
-	"crypto/sha1"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/tedtasman/left/internal/left"
@@ -48,10 +46,8 @@ func Run(args []string, cwd string) {
 		return
 	}
 
-	h := []byte("// this is the header text")
 	header := &target.Header{
-		Length:  len(h),
-		HashSum: sha1.Sum(h),
+		Text: "this is the header text",
 	}
 
 	if len(rest) == 0 {
@@ -68,22 +64,16 @@ func execute(opts *optionb.Group, cwd string, path string, header *target.Header
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(cwd, path)
 	}
-	err := os.MkdirAll(filepath.Join(path, ".left"), 0o755)
+
+	instance, err := left.CreateInstance(path, header)
 	if err != nil {
 		return err
 	}
 
-	repo, err := left.OpenRepo(cwd)
+	err = instance.Index.Scan()
 	if err != nil {
 		return err
 	}
-	defer repo.Close()
-
-	idx, err := repo.CreateIndex(header)
-	if err != nil {
-		return err
-	}
-	defer idx.Close()
 
 	fmt.Printf("Initialized a new left repository at %s\n", path)
 	return nil

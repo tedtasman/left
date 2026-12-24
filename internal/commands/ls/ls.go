@@ -1,14 +1,12 @@
 package ls
 
 import (
-	"crypto/sha1"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/tedtasman/left/internal/left"
-	"github.com/tedtasman/left/internal/target"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
 
@@ -46,29 +44,21 @@ func Run(args []string, cwd string) {
 		return
 	}
 
-	repo, err := left.OpenRepo(cwd)
+	err = execute(opts, cwd)
 	if err != nil {
 		fmt.Println(err)
-		return
 	}
-	defer repo.Close()
+}
 
-	h := []byte("// this is the header text")
-	header := &target.Header{
-		Length:  len(h),
-		HashSum: sha1.Sum(h),
-	}
-
-	idx, err := repo.LoadIndex(cwd, header)
+func execute(opts *optionb.Group, cwd string) error {
+	instance, err := left.LoadInstance(cwd)
 	if err != nil {
-		fmt.Printf("load index: %v", err)
-		return
+		return err
 	}
-	defer idx.Close()
 
-	entries := make([]*left.Entry, len(idx.Entries))
+	entries := make([]*left.Entry, len(instance.Index.Entries))
 	i := 0
-	for _, entry := range idx.Entries {
+	for _, entry := range instance.Index.Entries {
 		entries[i] = entry
 		i++
 	}
@@ -81,12 +71,12 @@ func Run(args []string, cwd string) {
 			fileAudit = fmt.Sprintf("%v   ", entry.IsOk)
 		}
 
-		relPath, err := filepath.Rel(repo.RootPath, entry.Path)
+		relPath, err := filepath.Rel(instance.Repo.RootPath, entry.Path)
 		if err != nil {
-			fmt.Println(err)
-			return
+			return err
 		}
 
 		fmt.Printf("%s%s\n", fileAudit, relPath)
 	}
+	return nil
 }

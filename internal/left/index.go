@@ -2,7 +2,6 @@ package left
 
 import (
 	"encoding/gob"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,35 +12,28 @@ import (
 	"github.com/tedtasman/left/internal/target"
 )
 
-const INDEX_FILE_LOCATION = ".left/index"
+const INDEX_NAME = "index"
 
 type Index struct {
 	Entries        map[string]*Entry
 	ignore         Ignore
-	header         *target.Header
+	HeaderSum      *target.HeaderSum
 	invalidEntries []*Entry
 	repo           *Repo
-	file           *os.File
-	isOpen         bool
 }
 
 // Creates a new index at .left/index and commits it to disk
 // if there is already an existing index, returns nil, nil
 // otherwise returns the created index
-func (r *Repo) CreateIndex(header *target.Header) (*Index, error) {
-	// check if index already exists
-	_, err := r.root.Lstat(INDEX_FILE_LOCATION)
-	if !errors.Is(err, os.ErrNotExist) {
-		if err != nil {
-			return nil, err
-		}
-		return nil, nil
-	}
-
+func CreateIndex(r *Repo, headerSum *target.HeaderSum) (*Index, error) {
 	// create the file
-	f, err := r.root.OpenFile(INDEX_FILE_LOCATION, os.O_CREATE|os.O_RDONLY, 0o644)
+	f, err := r.root.Create(filepath.Join(LOCAL_LEFT_DIR, INDEX_NAME))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("CreateIndex: %v", err)
+	}
+	err = f.Close()
+	if err != nil {
+		return nil, fmt.Errorf("CreateIndex: %v", err)
 	}
 
 	ignore, err := createIgnore(r)
@@ -52,22 +44,21 @@ func (r *Repo) CreateIndex(header *target.Header) (*Index, error) {
 	idx := &Index{
 		Entries:        map[string]*Entry{},
 		ignore:         ignore,
-		header:         header,
+		HeaderSum:      headerSum,
 		invalidEntries: []*Entry{},
 		repo:           r,
-		file:           f,
-		isOpen:         true,
 	}
 
 	return idx, idx.Commit()
 }
 
 // Loads the index for the left repository
-func (r *Repo) LoadIndex(cwd string, header *target.Header) (*Index, error) {
-	f, err := r.root.Open(INDEX_FILE_LOCATION)
+func LoadIndex(r *Repo) (*Index, error) {
+	f, err := r.root.Open(filepath.Join(LOCAL_LEFT_DIR, INDEX_NAME))
 	if err != nil {
 		return nil, err
 	}
+	defer f.Close()
 
 	ignore, err := createIgnore(r)
 	if err != nil {
@@ -76,11 +67,8 @@ func (r *Repo) LoadIndex(cwd string, header *target.Header) (*Index, error) {
 
 	idx := &Index{
 		ignore:         ignore,
-		header:         header,
 		invalidEntries: []*Entry{},
 		repo:           r,
-		file:           f,
-		isOpen:         true,
 	}
 	err = gob.NewDecoder(f).Decode(idx)
 	if err != nil {
@@ -94,15 +82,12 @@ func (r *Repo) LoadIndex(cwd string, header *target.Header) (*Index, error) {
 		return nil, err
 	}
 
-	return idx, nil
+	return idx, idx.Commit()
 }
 
 // Writes the in-memory index back to disk
 func (idx *Index) Commit() error {
-	if !idx.isOpen {
-		return fmt.Errorf("cannot commit to already closed index")
-	}
-	tmp := INDEX_FILE_LOCATION + ".tmp"
+	tmp := filepath.Join(LOCAL_LEFT_DIR, INDEX_NAME) + ".tmp"
 	f, err := idx.repo.root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
@@ -118,12 +103,7 @@ func (idx *Index) Commit() error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return idx.repo.root.Rename(tmp, INDEX_FILE_LOCATION)
-}
-
-func (idx *Index) Close() error {
-	idx.isOpen = false
-	return idx.file.Close()
+	return idx.repo.root.Rename(tmp, filepath.Join(LOCAL_LEFT_DIR, INDEX_NAME))
 }
 
 func (idx *Index) Prune(evictList []string) error {
@@ -134,11 +114,15 @@ func (idx *Index) Prune(evictList []string) error {
 }
 
 // Scans the directory for untracked valid files, adds them to the index, and audits them
-func (idx *Index) Scan(header *target.Header) error {
-	return filepath.WalkDir(
+func (idx *Index) Scan() error {
+	err := filepath.WalkDir(
 		idx.repo.RootPath,
 		idx.handleEntry,
 	)
+	if err != nil {
+		return err
+	}
+	return idx.Commit()
 }
 
 func (idx *Index) Invalid() []*Entry {
@@ -186,7 +170,7 @@ func (idx *Index) handleEntry(path string, d fs.DirEntry, err error) error {
 		return nil
 	}
 
-	isValid, err := entry.audit(idx.header)
+	isValid, err := entry.audit(idx.HeaderSum)
 	if err != nil {
 		return err
 	}
