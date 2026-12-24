@@ -1,0 +1,4 @@
+[Header]
+  Text = "This file is part of Left.\n\nLeft is free software: you can redistribute it and/or modify it under the terms of the GNU\nGeneral Public License as published by the Free Software Foundation, either version 3 of the\nLicense, or (at your option) any later version.\n\nLeft is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without\neven the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU\nGeneral Public License for more details.\n\nYou should have received a copy of the GNU General Public License along with Left. If not,\nsee <https://www.gnu.org/licenses/>. "
+
+[CommentStyles]
