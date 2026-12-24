@@ -129,16 +129,16 @@ func (idx *Index) Scan() error {
 }
 
 func (idx *Index) Invalid() []*Entry {
-	slices.SortFunc(idx.invalidEntries, func(a *Entry, b *Entry) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(idx.invalidEntries, func(a *Entry, b *Entry) int { return strings.Compare(a.AbsPath, b.AbsPath) })
 	return idx.invalidEntries
 }
 
-func (idx *Index) handleEntry(path string, d fs.DirEntry, err error) error {
+func (idx *Index) handleEntry(absPath string, d fs.DirEntry, err error) error {
 	if err != nil {
 		return err
 	}
 
-	relPath, err := filepath.Rel(idx.repo.RootPath, path)
+	relPath, err := filepath.Rel(idx.repo.RootPath, absPath)
 	if err != nil {
 		return err
 	}
@@ -154,16 +154,16 @@ func (idx *Index) handleEntry(path string, d fs.DirEntry, err error) error {
 		return err
 	}
 
-	entry, tracked := idx.Entries[path]
+	entry, tracked := idx.Entries[absPath]
 	if ignore {
 		if tracked {
-			delete(idx.Entries, path)
+			delete(idx.Entries, absPath)
 		}
 		return nil
 	}
 
 	if !tracked {
-		entry, err = idx.checkNew(path)
+		entry, err = idx.checkNew(absPath)
 		if err != nil {
 			return err
 		}
@@ -185,14 +185,14 @@ func (idx *Index) handleEntry(path string, d fs.DirEntry, err error) error {
 }
 
 // Check if a file needs to be added and audit it. Returns false if it's invalid
-func (idx *Index) checkNew(path string) (*Entry, error) {
-	if _, ok := idx.Entries[path]; ok {
+func (idx *Index) checkNew(absPath string) (*Entry, error) {
+	if _, ok := idx.Entries[absPath]; ok {
 		return nil, nil
 	}
 	newEntry := &Entry{
-		Path: path,
+		AbsPath: absPath,
 	}
-	idx.Entries[path] = newEntry
+	idx.Entries[absPath] = newEntry
 
 	return newEntry, nil
 }

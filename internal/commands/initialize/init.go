@@ -1,14 +1,18 @@
-// This is a sample header
 package initialize
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/tedtasman/left/internal/left"
 	"github.com/tedtasman/left/internal/target"
 	"github.com/tedtasman/optionb/pkg/optionb"
 )
+
+const EDITOR_VAR = "EDITOR"
 
 const (
 	help uint = 1 << iota
@@ -46,23 +50,56 @@ func Run(args []string, cwd string) {
 		return
 	}
 
-	header := &target.Header{
-		Text: "this is the header text",
-	}
-
 	if len(rest) == 0 {
-		err = execute(opts, cwd, ".", header)
+		err = execute(opts, cwd, ".")
 	} else {
-		err = execute(opts, cwd, rest[0], header)
+		err = execute(opts, cwd, rest[0])
 	}
 	if err != nil {
 		fmt.Println(err)
 	}
 }
 
-func execute(opts *optionb.Group, cwd string, path string, header *target.Header) error {
+func execute(opts *optionb.Group, cwd string, path string) error {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(cwd, path)
+	}
+
+	editor, ok := os.LookupEnv("EDITOR")
+	if !ok {
+		return fmt.Errorf("No text editor to use. Set $EDITOR")
+	}
+
+	f, err := os.CreateTemp(path, "tmpfile-")
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	defer os.Remove(f.Name())
+
+	editor, args, _ := strings.Cut(editor, " ")
+	cmd := exec.Command(editor, args, f.Name())
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	err = cmd.Start()
+	if err != nil {
+		return err
+	}
+
+	err = cmd.Wait()
+	if err != nil {
+		return err
+	}
+
+	contents, err := os.ReadFile(f.Name())
+	if err != nil {
+		return err
+	}
+
+	header := &target.Header{
+		Text: strings.Trim(string(contents), "\n"),
 	}
 
 	instance, err := left.CreateInstance(path, header)

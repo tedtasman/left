@@ -1,5 +1,3 @@
-// this is the header text
-
 package audit
 
 import (
@@ -62,11 +60,15 @@ func execute(opts *optionb.Group, cwd string) error {
 
 	invalid := instance.Index.Invalid()
 
+	if len(invalid) == 0 {
+		return nil
+	}
+
 	fmt.Println("Invalid:")
 	red := "\033[31m"
 	reset := "\033[0m"
 	for _, entry := range invalid {
-		relPath, err := filepath.Rel(instance.Repo.RootPath, entry.Path)
+		relPath, err := filepath.Rel(instance.Repo.RootPath, entry.AbsPath)
 		if err != nil {
 			return err
 		}

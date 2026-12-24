@@ -7,13 +7,16 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/tedtasman/left/internal/target"
 )
 
+const SHEBANG = "!"
+
 type Entry struct {
-	Path          string
+	AbsPath       string
 	IsOk          bool
 	Lstat         Stat
 	CommentPrefix string
@@ -36,31 +39,41 @@ func statFrom(info os.FileInfo) Stat {
 	}
 }
 
+func (e *Entry) commentPrefixChanged(commentStyles map[string]string) (bool, error) {
+	newPrefix, ok := commentStyles[filepath.Ext(e.AbsPath)]
+	if !ok {
+		return false, fmt.Errorf("comment style not defined for '%s' (extension '%s')", e.AbsPath, filepath.Ext(e.AbsPath))
+	}
+
+	if e.CommentPrefix != newPrefix {
+		e.CommentPrefix = newPrefix
+		return true, nil
+	}
+	return false, nil
+}
+
 // Checks if an entry has deviated from the header template.
 // Compares lstat first. If lstat differs, checks hash for changed contents.
 // Returns true if the file matches the template, or error for file loading issues
 func (e *Entry) audit(header *target.HeaderSum, commentStyles map[string]string, force bool) (bool, error) {
-	info, err := os.Lstat(e.Path)
+	info, err := os.Lstat(e.AbsPath)
 	if err != nil {
 		// ENOENT for deleted file propagates
-		return false, err
+		return false, fmt.Errorf("Entry.audit : %v", err)
 	}
 	lstat := statFrom(info)
 
-	newPrefix, ok := commentStyles[filepath.Ext(e.Path)]
-	if !ok {
-		return false, fmt.Errorf("comment style not defined for '%s' (extension '%s')", e.Path, filepath.Ext(e.Path))
+	changed, err := e.commentPrefixChanged(commentStyles)
+	if err != nil {
+		return false, err
 	}
 
-	if e.CommentPrefix != newPrefix {
-		// if prefix has changed, must re-audit
-		e.CommentPrefix = newPrefix
-	} else if lstat == e.Lstat && !force {
+	if lstat == e.Lstat && !force && !changed {
 		// no changes to metadata, unchanged prefix, not forced, assume identical
 		return e.IsOk, nil
 	}
 
-	file, err := os.Open(e.Path)
+	file, err := os.Open(e.AbsPath)
 	if err != nil {
 		return false, err
 	}
@@ -70,7 +83,12 @@ func (e *Entry) audit(header *target.HeaderSum, commentStyles map[string]string,
 	scanner := bufio.NewScanner(file)
 	i := 0
 	cursor := 0
-	for i < header.LineCount && scanner.Scan() {
+
+	// skip shebangs
+	for scanner.Scan() && strings.HasPrefix(target.UncommentLine(e.CommentPrefix, scanner.Text()), SHEBANG) {
+	}
+
+	for i < header.LineCount {
 		lineBytes := []byte(target.UncommentLine(e.CommentPrefix, scanner.Text()))
 		for j, b := range lineBytes {
 			if cursor+j >= header.Length {
@@ -79,6 +97,12 @@ func (e *Entry) audit(header *target.HeaderSum, commentStyles map[string]string,
 			}
 			fileHead[cursor+j] = b
 		}
+
+		more := scanner.Scan()
+		if !more {
+			return false, nil
+		}
+
 		i++
 	}
 
@@ -94,4 +118,86 @@ func (e *Entry) audit(header *target.HeaderSum, commentStyles map[string]string,
 
 	e.Lstat = lstat
 	return e.IsOk, nil
+}
+
+func (e *Entry) Apply(header *target.Header, commentStyles map[string]string) error {
+	if e.IsOk {
+		return nil
+	}
+
+	info, err := os.Lstat(e.AbsPath)
+	if err != nil {
+		return err
+	}
+
+	currentFile, err := os.Open(e.AbsPath)
+	if err != nil {
+		return err
+	}
+	defer currentFile.Close()
+
+	tmp := e.AbsPath + ".tmp"
+	swapFile, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mode())
+
+	if err != nil {
+		return err
+	}
+	defer swapFile.Close()
+
+	_, err = e.commentPrefixChanged(commentStyles)
+	if err != nil {
+		return err
+	}
+
+	scanner := bufio.NewScanner(currentFile)
+	// skip shebangs
+	more := scanner.Scan()
+	for more && strings.HasPrefix(target.UncommentLine(e.CommentPrefix, scanner.Text()), SHEBANG) {
+		_, err = swapFile.WriteString(scanner.Text())
+		if err != nil {
+			return err
+		}
+		_, err = swapFile.WriteString("\n")
+		if err != nil {
+			return err
+		}
+		more = scanner.Scan()
+	}
+
+	_, err = swapFile.WriteString(target.Comment(e.CommentPrefix, header.Text) + "\n")
+	if err != nil {
+		return err
+	}
+
+	for more {
+		_, err = swapFile.WriteString(scanner.Text())
+		if err != nil {
+			return err
+		}
+		_, err = swapFile.WriteString("\n")
+		if err != nil {
+			return err
+		}
+		more = scanner.Scan()
+	}
+
+	_, err = swapFile.WriteString("\n")
+
+	err = scanner.Err()
+	if err != nil {
+		return err
+	}
+
+	err = swapFile.Sync()
+	if err != nil {
+		return err
+	}
+
+	err = os.Rename(tmp, e.AbsPath)
+	if err != nil {
+		return err
+	}
+
+	e.IsOk = true
+	return nil
 }

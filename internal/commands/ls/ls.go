@@ -63,7 +63,7 @@ func execute(opts *optionb.Group, cwd string) error {
 		i++
 	}
 
-	slices.SortFunc(entries, func(a *left.Entry, b *left.Entry) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(entries, func(a *left.Entry, b *left.Entry) int { return strings.Compare(a.AbsPath, b.AbsPath) })
 
 	for _, entry := range entries {
 		var fileAudit string
@@ -71,7 +71,7 @@ func execute(opts *optionb.Group, cwd string) error {
 			fileAudit = fmt.Sprintf("%v   ", entry.IsOk)
 		}
 
-		relPath, err := filepath.Rel(instance.Repo.RootPath, entry.Path)
+		relPath, err := filepath.Rel(instance.Repo.RootPath, entry.AbsPath)
 		if err != nil {
 			return err
 		}
